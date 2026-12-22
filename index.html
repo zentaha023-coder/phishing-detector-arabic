@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كاشف روابط التصيّد</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0b1020;color:#f2f2f2;margin:0;padding:20px}
+.card{max-width:720px;margin:auto;background:#171d33;border-radius:16px;padding:24px}
+h1{font-size:24px;margin:0 0 8px}.sub{color:#b9bdd6;line-height:1.8}
+input{width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:1px solid #333a5e;background:#10162a;color:#fff;font-size:16px;margin-top:14px;direction:ltr;text-align:left}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:#f5b301;color:#111;font-size:16px;font-weight:700;cursor:pointer;margin-top:12px}
+#verdict{font-size:20px;font-weight:700;margin-top:18px}
+ul{line-height:2;color:#d8dbec}
+.warn{color:#ffd166}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>🎣 كاشف روابط التصيّد</h1>
+<p class="sub">الصق أي لينك مشبوه، وهنحلله ونقولك علامات الخطر بلغة بسيطة. التحليل بيحصل في متصفحك بس، ومش بنفتح اللينك ولا بنزوره.</p>
+<input id="url" type="text" placeholder="https://example.com" autocomplete="off">
+<button onclick="check()">حلّل اللينك</button>
+<div id="verdict"></div>
+<ul id="reasons"></ul>
+<p class="warn">⚠️ دي أداة مساعدة مش ضمان أمان. لو اللينك جالك في رسالة بتطلب كلمة سر أو بيانات بنكية، ما تدوسش عليه أصلاً، وادخل على الموقع الرسمي بنفسك.</p>
+</div>
+<script>
+const brands=['facebook','instagram','whatsapp','google','gmail','youtube','tiktok','paypal','apple','microsoft','amazon','vodafone','orange','etisalat','we','bank','cib','nbe'];
+const shorteners=['bit.ly','tinyurl.com','t.co','goo.gl','rb.gy','cutt.ly','shorturl.at','is.gd'];
+const riskyTld=['.xyz','.top','.click','.link','.online','.site','.live','.buzz','.rest','.quest','.cfd','.sbs'];
+function check(){
+ const raw=document.getElementById('url').value.trim();
+ const v=document.getElementById('verdict'),r=document.getElementById('reasons');
+ if(!raw){v.textContent='الصق لينك الأول.';r.innerHTML='';return;}
+ if(/^(javascript|data|vbscript|file):/i.test(raw)){v.textContent='خطر عالي 🔴 ما تدوسش عليه — درجة الخطر 100/100';r.innerHTML='<li>ده مش لينك موقع عادي، ده نوع روابط ممكن يشغّل كود أو يفتح ملفات. الشركات الحقيقية ما بتبعتش لينكات كده للعملاء.</li>';return;}
+ let u; try{u=new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw);}catch(e){v.textContent='اللينك ده مش مفهوم أصلاً، ما تدوسش عليه.';r.innerHTML='';return;}
+ const host=u.hostname.toLowerCase(); const notes=[]; let risk=0;
+ if(u.username||u.password){risk+=40;notes.push('فيه اسم قبل علامة @ بيخدع العين: اللي قبل @ مش هو الموقع الحقيقي، الموقع الحقيقي هو اللي بعدها.');}
+ if(u.protocol!=='https:'){risk+=20;notes.push('مش بيستخدم https، يعني الاتصال مش مشفر.');}
+ if(/^\d+\.\d+\.\d+\.\d+$/.test(host)){risk+=35;notes.push('الدومين عبارة عن أرقام IP، الشركات الحقيقية ما بتعملش كده في لينكات العملاء.');}
+ if(host.includes('xn--')){risk+=30;notes.push('فيه حروف دولية مقنعة ممكن تقلد شكل حروف إنجليزية.');}
+ if(shorteners.some(s=>host===s||host.endsWith('.'+s))){risk+=25;notes.push('لينك مختصر، بيخبي الوجهة الحقيقية.');}
+ if(riskyTld.some(t=>host.endsWith(t))){risk+=15;notes.push('امتداد الدومين من النوع الرخيص اللي بيستخدم كتير في النصب.');}
+ const parts=host.split('.');
+ const twoPartSuffix=['co','com','net','org','ac','gov','edu'].includes(parts[parts.length-2])&&parts[parts.length-1].length===2;
+ if(parts.length>(twoPartSuffix?4:3)){risk+=15;notes.push('فيه نطاقات فرعية كتير، أسلوب شائع لتقليد المواقع الرسمية.');}
+ if((host.match(/-/g)||[]).length>=2){risk+=10;notes.push('فيه شرطات كتير في اسم الدومين.');}
+ if(/\d/.test(host.replace(/\.[a-z]+$/,''))){risk+=10;notes.push('فيه أرقام في اسم الدومين، زي تقليد حرف بحرف شبهه.');}
+ const core=(twoPartSuffix?parts[parts.length-3]:parts[parts.length-2])||'';
+ const tokens=host.split(/[.-]/);
+ const brandHit=brands.find(b=>core!==b&&tokens.some(t=>t===b||(b.length>=4&&t.includes(b))));
+ if(brandHit){risk+=35;notes.push(`بيذكر اسم «${brandHit}» بس الدومين الحقيقي مش بتاعها، دي علامة تقليد كلاسيكية.`);}
+ if(/login|verify|secure|account|update|confirm|free|gift|winner|prize|bonus/.test((host+u.pathname).toLowerCase())){risk+=15;notes.push('فيه كلمات إغراء أو استعجال زي verify أو free أو prize.');}
+ if(raw.length>90){risk+=10;notes.push('اللينك طويل أوي بشكل غير معتاد.');}
+ risk=Math.min(100,risk);
+ const label=risk>=50?'خطر عالي 🔴 ما تدوسش عليه':risk>=25?'مشبوه 🟡 خليك حذر جداً':'مفيش علامات خطر واضحة 🟢';
+ v.textContent=`${label} — درجة الخطر ${risk}/100`;
+ if(!notes.length)notes.push('ما لقيناش علامات تقليد واضحة، بس ده مش ضمان. اتأكد دايماً إن الدومين هو الرسمي حرفياً.');
+ r.innerHTML=notes.map(n=>`<li>${n}</li>`).join('');
+}
+</script>
+</body>
+</html>
